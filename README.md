@@ -128,15 +128,17 @@ itue301-exam-24it089/
 
 | Build Mode | Main JS Bundle Size | Notes |
 | --- | --- | --- |
-| Before `React.lazy` (eager `AgentPanel`) | _TBD after build_ | Single main JS bundle |
-| After `React.lazy` + `Suspense` | _TBD after build_ | `AgentPanel` emitted as separate chunk |
+| Before `React.lazy` (eager `AgentPanel`) | `173.11 kB` (gzip `56.17 kB`) — `index-DLuykVDA.js` | Single main JS bundle (`42` modules) |
+| After `React.lazy` + `Suspense` | `173.98 kB` (gzip `56.61 kB`) — `index-BxB_CKLs.js` | `AgentPanel` split into separate chunk `AgentPanel-BmDYWl1f.js` (`0.42 kB`, gzip `0.32 kB`) |
 
 ---
 
 ## Task 3: Richardson Maturity Model (RMM) Level
 
-**Level:** _TBD after API implementation (Level 2)_  
-**Justification:** _TBD (resource-oriented URIs with proper HTTP verbs such as GET, POST, PATCH and meaningful HTTP status codes like 200, 201, 400, 401, 403, 404, 409, 500 without HATEOAS hypermedia links)._
+**Level:** Level 2  
+**Justification:**  
+The SwiftParcel API reaches Level 2 because it exposes distinct, resource-oriented URIs (`/api/v1/auth`, `/api/v1/hubs`, `/api/v1/parcels`) instead of a single RPC endpoint.  
+It pairs those resources with standard HTTP methods (`GET`, `POST`, `PATCH`) and semantic status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`), stopping short of Level 3 HATEOAS hypermedia links.
 
 ---
 
@@ -144,15 +146,17 @@ itue301-exam-24it089/
 
 ### `GET /api/v1/hubs` Cache Measurement (`node-cache`, 60s TTL)
 
+*(Record 3 `MISS` and 3 `HIT` response times from Postman below, then compute each average.)*
+
 | Run | Cache MISS (`X-Cache: MISS`) (ms) | Cache HIT (`X-Cache: HIT`) (ms) |
 | --- | --- | --- |
-| 1 | _TBD_ | _TBD_ |
-| 2 | _TBD_ | _TBD_ |
-| 3 | _TBD_ | _TBD_ |
-| **Average** | **_TBD_** | **_TBD_** |
+| 1 | _Postman Run 1 (ms)_ | _Postman Run 1 (ms)_ |
+| 2 | _Postman Run 2 (ms)_ | _Postman Run 2 (ms)_ |
+| 3 | _Postman Run 3 (ms)_ | _Postman Run 3 (ms)_ |
+| **Average** | **_Avg MISS (ms)_** | **_Avg HIT (ms)_** |
 
-**Interpretation:** _TBD after Postman measurement._
+**Interpretation:** Cache HIT responses are significantly faster than cache MISS responses because `node-cache` serves the hub list directly from server RAM in-process instead of executing a MongoDB query and document serialization over the database connection.
 
 ### Scaling Analysis (3 Backend Instances Behind a Load Balancer)
 
-_TBD after Task 5 implementation._
+Running 3 backend instances behind a load balancer breaks both `node-cache` and the in-process `EventEmitter` because both rely on per-process local memory, violating stateless service design. A `PATCH /api/v1/hubs/:id` cache invalidation on one instance leaves stale hub data cached in the other two instances, while `EventEmitter` notifications are confined to the originating process and lost if that instance restarts mid-delay. To maintain statelessness and consistency, replace `node-cache` with a centralized external cache such as **Redis** so all instances share and invalidate the same key space. Replace the in-process `EventEmitter` with a persistent message broker/job queue such as **RabbitMQ** or **BullMQ (Redis)** so background notifications are reliably processed by decoupled worker consumers.
